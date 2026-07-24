@@ -14,8 +14,11 @@ export const GRANOS = [
   { id: 'girasol', label: 'Girasol', emoji: '🌻' },
   { id: 'sorgo', label: 'Sorgo', emoji: '🟤' },
 ]
-export const labelGrano = (id) => (GRANOS.find(g => g.id === id) || {}).label || id
-export const emojiGrano = (id) => (GRANOS.find(g => g.id === id) || {}).emoji || '•'
+// 'dolar' no es un grano: es el stock de US$ que también se puede vender. Se
+// trata como un "vendible" más, con su propia etiqueta/emoji/unidad.
+export const labelGrano = (id) => id === 'dolar' ? 'Dólares' : (GRANOS.find(g => g.id === id) || {}).label || id
+export const emojiGrano = (id) => id === 'dolar' ? '💵' : (GRANOS.find(g => g.id === id) || {}).emoji || '•'
+export const unidadGrano = (id) => id === 'dolar' ? 'US$' : 'tn'
 
 // Último valor NO nulo de una columna de la serie (grano o 'dolar'), buscando
 // desde el final. La serie de dólar/algunos granos tiene fechas más nuevas sin

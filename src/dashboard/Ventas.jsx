@@ -15,7 +15,10 @@ const soloDecimal = (s) => s.replace(/[^\d.,]/g, '')
 export default function Ventas({ grupo, campania, socios, precios, onCambio }) {
   // Granos del contrato (los contratos viejos, sin migrar, quedan como soja).
   const granos = (campania?.granos?.length ? campania.granos : ['soja'])
-  const multi = granos.length > 1
+  // Si hay stock de dólares en caja, se puede vender también: se trata como un
+  // "vendible" más (US$ × cotización del dólar = pesos), atribuido a un socio.
+  const vendibles = Number(campania?.dolares) > 0 ? [...granos, 'dolar'] : granos
+  const multi = vendibles.length > 1
 
   const [modo, setModo] = useState('individual') // 'individual' | 'conjunta'
   const [fecha, setFecha] = useState(hoy())
@@ -24,6 +27,11 @@ export default function Ventas({ grupo, campania, socios, precios, onCambio }) {
   const [lineas, setLineas] = useState([lineaVacia()])
   const [guardando, setGuardando] = useState(false)
   const [msg, setMsg] = useState(null)
+
+  // Vender dólares se comporta igual que un grano, pero la unidad es US$ y la
+  // cotización es la del dólar (columna 'dolar' de precios).
+  const esDolar = grano === 'dolar'
+  const unidad = esDolar ? 'US$' : 'tn'
 
   if (!campania) {
     return <div className="card muted">No hay una campaña activa para este grupo.</div>
@@ -82,10 +90,10 @@ export default function Ventas({ grupo, campania, socios, precios, onCambio }) {
   const guardar = async () => {
     const validas = lineas.filter(l => l.socioId && parseNum(l.tn) > 0)
     if (modo === 'individual' && validas.length < 1) {
-      setMsg({ ok: false, txt: 'Completá socio y toneladas (> 0).' }); return
+      setMsg({ ok: false, txt: `Completá socio y ${esDolar ? 'US$' : 'toneladas'} (> 0).` }); return
     }
     if (modo === 'conjunta' && validas.length < 2) {
-      setMsg({ ok: false, txt: 'Una venta conjunta necesita al menos 2 socios con toneladas.' }); return
+      setMsg({ ok: false, txt: `Una venta conjunta necesita al menos 2 socios con ${esDolar ? 'US$' : 'toneladas'}.` }); return
     }
     const ids = validas.map(l => l.socioId)
     if (new Set(ids).size !== ids.length) {
@@ -138,7 +146,7 @@ export default function Ventas({ grupo, campania, socios, precios, onCambio }) {
 
         {multi && (
           <div className="grano-chips" style={{ marginBottom: 10 }}>
-            {granos.map(id => (
+            {vendibles.map(id => (
               <button type="button" key={id}
                 className={'grano-chip' + (grano === id ? ' on' : '')}
                 onClick={() => onGrano(id)}>{labelGrano(id)}</button>
@@ -178,7 +186,7 @@ export default function Ventas({ grupo, campania, socios, precios, onCambio }) {
                       <option key={s.id} value={s.id} disabled={ocupados.has(s.id)}>{s.nombre}</option>
                     ))}
                   </select>
-                  <input type="text" placeholder="Tn" inputMode="decimal"
+                  <input type="text" placeholder={esDolar ? 'US$' : 'Tn'} inputMode="decimal"
                     value={l.tn} onChange={e => onTn(i, e.target.value)} />
                   <input type="number" min="0" step="1000" placeholder="Pesos" inputMode="numeric"
                     value={l.pesos} onChange={e => onPesos(i, e.target.value)} />
@@ -199,10 +207,10 @@ export default function Ventas({ grupo, campania, socios, precios, onCambio }) {
         <div className="venta-rate">
           {precioHoy ? (
             <>Cotización {multi ? labelGrano(grano) + ' ' : ''}
-              {cotiz.provisional ? 'de hoy' : `del ${fmtFecha(cotiz.fecha)}`} <b>${FMT(precioHoy)}/tn</b>
+              {cotiz.provisional ? 'de hoy' : `del ${fmtFecha(cotiz.fecha)}`} <b>${FMT(precioHoy)}/{esDolar ? 'USD' : 'tn'}</b>
               {totTn > 0
-                ? <> · {modo === 'conjunta' ? 'total ' : ''}{FTN(totTn)} tn = <b className="soja">${FMT(totPesos)}</b></>
-                : ' · tipeá toneladas o pesos y se calcula solo'}</>
+                ? <> · {modo === 'conjunta' ? 'total ' : ''}{FTN(totTn)} {unidad} = <b className="soja">${FMT(totPesos)}</b></>
+                : ` · tipeá ${esDolar ? 'US$' : 'toneladas'} o pesos y se calcula solo`}</>
           ) : `Sin precio de ${labelGrano(grano)} — no se puede registrar la venta`}
         </div>
 

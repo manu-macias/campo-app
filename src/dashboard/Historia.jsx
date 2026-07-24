@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { FMT, labelGrano } from '../lib/scoring.js'
+import { FMT, labelGrano, unidadGrano } from '../lib/scoring.js'
 import { compartirTicketReparto } from '../lib/ticket.js'
 
 const FTN = (n) => Number(n).toLocaleString('es-AR', { maximumFractionDigits: 2 })
@@ -135,7 +135,7 @@ export default function Historia({ campania, socios, ventas }) {
   }, [ventas, operaciones])
 
   const tnGranoTexto = (mapa) => Object.entries(mapa)
-    .map(([g, tn]) => multi ? `${FTN(tn)} ${labelGrano(g)}` : `${FTN(tn)} tn`)
+    .map(([g, tn]) => multi ? `${FTN(tn)} ${labelGrano(g)}` : `${FTN(tn)} ${unidadGrano(g)}`)
     .join(' · ') || '—'
 
   const TipoBadge = ({ tipo, n }) => (
@@ -205,11 +205,11 @@ export default function Historia({ campania, socios, ventas }) {
                   <Chevron open={!!abierto[o.key]} />
                   <span className="op-main">
                     <span className="op-row1">
-                      {multi && <span className="grano-tag">{labelGrano(o.grano)}</span>}
+                      {(multi || o.grano === 'dolar') && <span className="grano-tag">{labelGrano(o.grano)}</span>}
                       <span className="op-fecha">{fmtFecha(o.fecha)}</span>
                       <TipoBadge tipo={o.tipo} n={o.socios.length} />
                     </span>
-                    <span className="op-row2">{FTN(o.tn)} tn · <b className="soja">${FMT(o.importe)}</b></span>
+                    <span className="op-row2">{FTN(o.tn)} {unidadGrano(o.grano)} · <b className="soja">${FMT(o.importe)}</b></span>
                   </span>
                 </button>
                 {o.diasCobro != null && <ProgresoCobro fecha={o.fecha} dias={o.diasCobro} now={now} />}
@@ -220,7 +220,7 @@ export default function Historia({ campania, socios, ventas }) {
                         {o.socios.map((s, i) => (
                           <tr key={i}>
                             <td style={{ textAlign: 'left' }}>{s.nombre}</td>
-                            <td>{FTN(s.tn)} tn</td>
+                            <td>{FTN(s.tn)} {unidadGrano(o.grano)}</td>
                             <td className="soja">${FMT(s.importe)}</td>
                           </tr>
                         ))}
@@ -228,7 +228,7 @@ export default function Historia({ campania, socios, ventas }) {
                     </table>
                     <button className="venta-ticket-btn" onClick={() => compartirTicketReparto({
                       fecha: o.fecha, grano: labelGrano(o.grano), filas: o.socios,
-                      totalTn: o.tn, totalImporte: o.importe,
+                      totalTn: o.tn, totalImporte: o.importe, unidad: unidadGrano(o.grano),
                       precio: o.tn ? Math.round(o.importe / o.tn) : 0,
                     }).catch(() => {})}>
                       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor"
@@ -265,11 +265,11 @@ export default function Historia({ campania, socios, ventas }) {
                       {s.ops.map((o, i) => (
                         <div className="socio-op" key={i}>
                           <div className="op-row1">
-                            {multi && <span className="grano-tag">{labelGrano(o.grano)}</span>}
+                            {(multi || o.grano === 'dolar') && <span className="grano-tag">{labelGrano(o.grano)}</span>}
                             <span className="op-fecha">{fmtFecha(o.fecha)}</span>
                             <TipoBadge tipo={o.tipo} n={o.nsoc} />
                           </div>
-                          <div className="op-row2">{FTN(o.tn)} tn · <b className="soja">${FMT(o.importe)}</b></div>
+                          <div className="op-row2">{FTN(o.tn)} {unidadGrano(o.grano)} · <b className="soja">${FMT(o.importe)}</b></div>
                           {o.diasCobro != null && <ProgresoCobro fecha={o.fecha} dias={o.diasCobro} now={now} />}
                         </div>
                       ))}

@@ -10,7 +10,8 @@ const FDATE = (f) => `${f.slice(8, 10)}/${f.slice(5, 7)}/${f.slice(0, 4)}`
 const FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif'
 
 // Dibuja el ticket y devuelve una Promise<Blob> (PNG en alta resolución @2x).
-function generarTicketBlob({ fecha, grano, filas, totalTn, totalImporte, precio }) {
+function generarTicketBlob({ fecha, grano, filas, totalTn, totalImporte, precio, unidad = 'tn' }) {
+  const esDolar = unidad === 'US$'
   const W = 900, rowH = 76, headH = 68, top = 150, totH = 82
   const H = top + headH + filas.length * rowH + 14 + totH + 36
 
@@ -26,7 +27,7 @@ function generarTicketBlob({ fecha, grano, filas, totalTn, totalImporte, precio 
   x.fillStyle = verde; x.font = `800 38px ${FONT}`
   x.fillText('Reparto de la venta', W / 2, 62)
   x.fillStyle = gris; x.font = `400 25px ${FONT}`
-  x.fillText('$' + FMT(totalImporte) + '  ·  $' + FMT(precio) + ' por tonelada', W / 2, 106)
+  x.fillText('$' + FMT(totalImporte) + '  ·  $' + FMT(precio) + (esDolar ? ' por dólar' : ' por tonelada'), W / 2, 106)
   x.font = `400 17px ${FONT}`
   x.fillText((grano ? grano + ' · ' : '') + 'Venta del ' + FDATE(fecha), W / 2, 136)
 
@@ -41,7 +42,7 @@ function generarTicketBlob({ fecha, grano, filas, totalTn, totalImporte, precio 
   // Encabezado de la tabla.
   x.fillStyle = verde; rr(L, top, TW, headH, 14); x.fill()
   x.fillStyle = '#FFFFFF'; x.font = `700 25px ${FONT}`
-  ;['Quién', 'Toneladas', 'Pesos'].forEach((t, i) => x.fillText(t, cx[i], top + headH / 2 + 9))
+  ;['Quién', esDolar ? 'Dólares' : 'Toneladas', 'Pesos'].forEach((t, i) => x.fillText(t, cx[i], top + headH / 2 + 9))
 
   // Filas por socio (fondo alternado).
   filas.forEach((f, i) => {
@@ -49,7 +50,7 @@ function generarTicketBlob({ fecha, grano, filas, totalTn, totalImporte, precio 
     if (i % 2 === 0) { x.fillStyle = verdeClaro; x.fillRect(L, y, TW, rowH) }
     x.fillStyle = '#222222'; x.font = `400 25px ${FONT}`
     x.fillText(f.nombre, cx[0], y + rowH / 2 + 9)
-    x.fillText(FTN(f.tn) + ' tn', cx[1], y + rowH / 2 + 9)
+    x.fillText(FTN(f.tn) + ' ' + unidad, cx[1], y + rowH / 2 + 9)
     x.fillStyle = verde; x.font = `700 25px ${FONT}`
     x.fillText('$' + FMT(f.importe), cx[2], y + rowH / 2 + 9)
   })
@@ -59,7 +60,7 @@ function generarTicketBlob({ fecha, grano, filas, totalTn, totalImporte, precio 
   x.strokeStyle = verde; x.lineWidth = 2.5; rr(L, ty, TW, totH, 12); x.stroke()
   x.fillStyle = verde; x.font = `700 27px ${FONT}`
   x.fillText('TOTAL', cx[0], ty + totH / 2 + 10)
-  x.fillText(FTN(totalTn) + ' tn', cx[1], ty + totH / 2 + 10)
+  x.fillText(FTN(totalTn) + ' ' + unidad, cx[1], ty + totH / 2 + 10)
   x.fillText('$' + FMT(totalImporte), cx[2], ty + totH / 2 + 10)
 
   return new Promise((resolve) => cv.toBlob(resolve, 'image/png'))
