@@ -2,7 +2,13 @@ name: Actualizar precios (Supabase)
 
 on:
   schedule:
-    - cron: '30 21 * * 1-5'  # 18:30 Argentina (UTC-3), lunes a viernes — pizarra ya publicada
+    # 3 corridas diarias (lun-vie). Argentina es UTC-3 todo el año.
+    # La pizarra de BCR arranca preliminar y se revisa durante el día, así que
+    # iteramos: la de la mañana corrige el valor final del día anterior y las
+    # de la tarde van pescando las revisiones del día en curso.
+    - cron: '20 13 * * 1-5'  # 10:20 ART
+    - cron: '10 17 * * 1-5'  # 14:10 ART
+    - cron: '0 21 * * 1-5'   # 18:00 ART
   workflow_dispatch:          # permite correrlo manualmente
 
 jobs:
