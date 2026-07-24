@@ -72,17 +72,21 @@ def soja_hoy():
 
 def dolar_hoy():
     data = json.loads(fetch("https://dolarapi.com/v1/dolares/oficial"))
-    return int(data["venta"])
+    # Valor de referencia = promedio entre compra y venta del oficial.
+    return round((data["compra"] + data["venta"]) / 2)
 
 
 def dolar_backfill():
-    """Historia diaria del dólar oficial desde ArgentinaDatos → {fecha: valor}."""
+    """Historia diaria del dólar oficial (promedio compra-venta) desde ArgentinaDatos → {fecha: valor}."""
     arr = json.loads(fetch("https://api.argentinadatos.com/v1/cotizaciones/dolares/oficial"))
     cutoff = (datetime.date.today() - datetime.timedelta(days=DAYS)).isoformat()
     out = {}
     for d in arr:
-        if d.get("fecha", "") >= cutoff and d.get("venta"):
-            out[d["fecha"]] = round(d["venta"])
+        if d.get("fecha", "") < cutoff:
+            continue
+        c, v = d.get("compra"), d.get("venta")
+        if c and v:   out[d["fecha"]] = round((c + v) / 2)  # promedio compra-venta
+        elif v:       out[d["fecha"]] = round(v)             # fallback si falta compra
     return out
 
 

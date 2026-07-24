@@ -99,6 +99,9 @@ export default function Precios({ precios }) {
         <span>{labelGrano(activo)} hoy: <b className="soja">{precioGrano != null ? '$' + FMT(precioGrano) : '—'}</b></span>
         <span>Dólar hoy: <b className="dolar">{precioDolar != null ? '$' + FMT(precioDolar) : '—'}</b></span>
       </div>
+      <div className="muted" style={{ fontSize: 11.5, marginTop: 6 }}>
+        Dólar oficial: promedio entre compra y venta.
+      </div>
     </div>
   )
 }

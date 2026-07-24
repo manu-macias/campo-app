@@ -213,6 +213,11 @@ export default function Ventas({ grupo, campania, socios, precios, onCambio }) {
                 : ` · tipeá ${esDolar ? 'US$' : 'toneladas'} o pesos y se calcula solo`}</>
           ) : `Sin precio de ${labelGrano(grano)} — no se puede registrar la venta`}
         </div>
+        {esDolar && (
+          <div className="muted" style={{ fontSize: 11.5, marginTop: 4 }}>
+            Dólar oficial: promedio entre compra y venta.
+          </div>
+        )}
 
         <button className="btn primary" disabled={guardando} onClick={guardar}>
           {guardando ? 'Guardando…' : (modo === 'conjunta' ? 'Registrar venta conjunta' : 'Registrar venta')}
