@@ -38,6 +38,9 @@ export default function Decision({ precios }) {
         <PriceCard label="Soja BCR Rosario" value={v.soja_hoy} unit="$/tn" accent="var(--soja)" />
         <PriceCard label="Dólar oficial" value={v.dolar_hoy} unit="$/USD" accent="var(--dolar)" />
       </div>
+      <div className="muted" style={{ fontSize: 11.5, marginTop: 6 }}>
+        Dólar oficial: promedio entre compra y venta.
+      </div>
 
       <SecLabel>Promedios de referencia (últimos 90 días)</SecLabel>
       <div className="grid2">
