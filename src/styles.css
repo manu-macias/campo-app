@@ -272,6 +272,9 @@ input:focus { border-color: var(--soja); }
   transition: background .15s ease, border-color .15s ease;
 }
 .venta-ticket-btn:hover { border-color: var(--soja); background: rgba(163, 230, 53, 0.08); }
+/* Variante destructiva (borrar venta): misma forma, color de peligro. */
+.venta-ticket-btn.borrar { color: var(--danger); }
+.venta-ticket-btn.borrar:hover { border-color: var(--danger); background: rgba(248,113,113,0.08); }
 
 /* ── Historia (Fase 8) ──────────────────────────────────────── */
 .hist-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 14px; }

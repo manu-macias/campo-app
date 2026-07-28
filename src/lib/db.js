@@ -103,6 +103,22 @@ export async function getVentas(campaniaId) {
   return data || []
 }
 
+// Borra una operación entera: todas las líneas (socios) de esa venta.
+// Solo el admin del grupo puede — lo impone la RLS (policy ventas_delete →
+// soy_admin). OJO: cuando la RLS rechaza no devuelve error, simplemente no
+// borra nada; por eso pedimos las filas borradas y avisamos si vinieron cero.
+export async function borrarOperacion(ventaIds) {
+  const ids = (ventaIds || []).filter(Boolean)
+  if (!ids.length) throw new Error('No hay ventas para eliminar.')
+  const { data, error } = await supabase
+    .from('ventas').delete().in('id', ids).select('id')
+  if (error) throw error
+  if (!data?.length) {
+    throw new Error('No se pudo eliminar: solo el administrador del grupo puede borrar ventas.')
+  }
+  return data.length
+}
+
 // Serie de precios compartida (la llena un job server-side). Puede venir vacía.
 export async function getPrecios() {
   const { data } = await supabase.from('precios').select('*').order('fecha')

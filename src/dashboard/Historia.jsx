@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { FMT, labelGrano, unidadGrano } from '../lib/scoring.js'
 import { compartirTicketReparto } from '../lib/ticket.js'
+import { borrarOperacion } from '../lib/db.js'
 
 const FTN = (n) => Number(n).toLocaleString('es-AR', { maximumFractionDigits: 2 })
 const fmtFecha = (f) => `${f.slice(8, 10)}/${f.slice(5, 7)}/${f.slice(0, 4)}`
@@ -56,7 +57,7 @@ const Chevron = ({ open }) => (
   </span>
 )
 
-export default function Historia({ campania, socios, ventas }) {
+export default function Historia({ campania, socios, ventas, soyAdmin = false, onCambio }) {
   const granos = (campania?.granos?.length ? campania.granos : ['soja'])
   const multi = granos.length > 1
 
@@ -64,6 +65,25 @@ export default function Historia({ campania, socios, ventas }) {
   const [filtro, setFiltro] = useState('todas')
   const [abierto, setAbierto] = useState({}) // qué tarjetas están expandidas
   const toggle = (k) => setAbierto(a => ({ ...a, [k]: !a[k] }))
+
+  // Borrar una operación (solo admin). Doble confirmación: el paso 1 muestra
+  // qué se va a borrar y el paso 2 pide ratificar que es definitivo.
+  const [confirmar, setConfirmar] = useState(null) // { key, paso: 1 | 2 }
+  const [borrando, setBorrando] = useState(false)
+  const [errorBorrar, setErrorBorrar] = useState(null)
+
+  const eliminar = async (op) => {
+    setBorrando(true); setErrorBorrar(null)
+    try {
+      await borrarOperacion(op.ids)
+      setConfirmar(null)
+      await onCambio?.()
+    } catch (e) {
+      setErrorBorrar(e.message || 'No se pudo eliminar.')
+    } finally {
+      setBorrando(false)
+    }
+  }
 
   // Reloj para las barras de progreso de cobro: refresca cada 60s (barato) para
   // que avancen solas mientras la pantalla está abierta.
@@ -81,9 +101,10 @@ export default function Historia({ campania, socios, ventas }) {
       const grano = v.grano || 'soja'
       const key = v.operacion_id || `legacy|${v.fecha}|${grano}`
       const imp = Number(v.importe) || Number(v.toneladas) * Number(v.precio_soja)
-      if (!map[key]) map[key] = { key, fecha: v.fecha, grano, tn: 0, importe: 0, diasCobro: v.dias_cobro ?? null, socios: {} }
+      if (!map[key]) map[key] = { key, fecha: v.fecha, grano, tn: 0, importe: 0, diasCobro: v.dias_cobro ?? null, socios: {}, ids: [] }
       map[key].tn += Number(v.toneladas)
       map[key].importe += imp
+      map[key].ids.push(v.id) // filas a borrar si se elimina la operación
       const nombre = v.socios?.nombre || '—'
       const sk = v.socio_id || nombre
       if (!map[key].socios[sk]) map[key].socios[sk] = { nombre, tn: 0, importe: 0 }
@@ -238,6 +259,40 @@ export default function Historia({ campania, socios, ventas }) {
                       </svg>
                       Compartir ticket de reparto
                     </button>
+
+                    {/* Borrar la operación: solo admin, con doble confirmación. */}
+                    {soyAdmin && (confirmar?.key !== o.key ? (
+                      <button className="venta-ticket-btn borrar"
+                        onClick={() => { setConfirmar({ key: o.key, paso: 1 }); setErrorBorrar(null) }}>
+                        Eliminar venta
+                      </button>
+                    ) : confirmar.paso === 1 ? (
+                      <div className="confirm-box" style={{ marginTop: 8 }}>
+                        <span style={{ flex: 1 }}>
+                          Se elimina la venta del <b>{fmtFecha(o.fecha)}</b> completa:
+                          {' '}{o.socios.length} {o.socios.length === 1 ? 'socio' : 'socios'},
+                          {' '}{FTN(o.tn)} {unidadGrano(o.grano)} · <b>${FMT(o.importe)}</b>.
+                        </span>
+                        <button className="btn-chico" onClick={() => setConfirmar(null)}>Cancelar</button>
+                        <button className="btn-chico rojo"
+                          onClick={() => setConfirmar({ key: o.key, paso: 2 })}>Continuar</button>
+                      </div>
+                    ) : (
+                      <div className="confirm-box" style={{ marginTop: 8 }}>
+                        <span style={{ flex: 1 }}>
+                          Confirmá una vez más: esto <b>no se puede deshacer</b>.
+                        </span>
+                        <button className="btn-chico" disabled={borrando}
+                          onClick={() => setConfirmar(null)}>Cancelar</button>
+                        <button className="btn-chico rojo" disabled={borrando}
+                          onClick={() => eliminar(o)}>
+                          {borrando ? 'Eliminando…' : 'Sí, eliminar'}
+                        </button>
+                      </div>
+                    ))}
+                    {confirmar?.key === o.key && errorBorrar && (
+                      <div className="error">{errorBorrar}</div>
+                    )}
                   </div>
                 )}
               </div>

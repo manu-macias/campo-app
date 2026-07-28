@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '../supabaseClient.js'
-import { getCampaniaActiva, getSocios, getVentas, getPrecios } from '../lib/db.js'
+import { getCampaniaActiva, getSocios, getVentas, getPrecios, getMiembros } from '../lib/db.js'
 import Decision from './Decision.jsx'
 import Ventas from './Ventas.jsx'
 import Historia from './Historia.jsx'
@@ -18,12 +18,20 @@ export default function Dashboard({ perfil }) {
   const [tab, setTab] = useState(0)
   const [data, setData] = useState({ campania: null, socios: [], ventas: [], precios: [] })
   const [cargando, setCargando] = useState(true)
+  // Rol del usuario en el grupo: habilita acciones de admin (ej. borrar ventas).
+  // La seguridad real la da la RLS; esto solo decide qué se muestra.
+  const [soyAdmin, setSoyAdmin] = useState(false)
 
   const cargar = async () => {
     if (!grupo) return
     const campania = await getCampaniaActiva(grupo.id)
     const [socios, precios] = await Promise.all([getSocios(grupo.id), getPrecios()])
     const ventas = campania ? await getVentas(campania.id) : []
+    // Si la migración de miembros no está aplicada, el dueño del grupo es admin.
+    const miembros = await getMiembros(grupo.id).catch(() => null)
+    setSoyAdmin(miembros
+      ? miembros.some(m => m.user_id === perfil.id && m.rol === 'admin')
+      : grupo.owner_id === perfil.id)
     setData({ campania, socios, ventas, precios })
     setCargando(false)
   }
@@ -77,7 +85,8 @@ export default function Dashboard({ perfil }) {
         <Ventas grupo={grupo} campania={data.campania} socios={data.socios}
           precios={data.precios} onCambio={cargar} />
       ) : TABS[tab] === 'Historia' ? (
-        <Historia campania={data.campania} socios={data.socios} ventas={data.ventas} />
+        <Historia campania={data.campania} socios={data.socios} ventas={data.ventas}
+          soyAdmin={soyAdmin} onCambio={cargar} />
       ) : TABS[tab] === 'Decisión' ? (
         <Decision precios={data.precios} />
       ) : TABS[tab] === 'Precios' ? (
