@@ -3,7 +3,7 @@ import { registrarOperacion } from '../lib/db.js'
 import { FMT, precioParaFecha, labelGrano } from '../lib/scoring.js'
 
 const hoy = () => new Date().toISOString().slice(0, 10)
-const lineaVacia = () => ({ socioId: '', tn: '', pesos: '' })
+const lineaVacia = () => ({ socioId: '', tn: '', pesos: '', nota: '' })
 // Toneladas con hasta 2 decimales (FMT redondea a entero: sirve solo para $).
 const FTN = (n) => Number(n).toLocaleString('es-AR', { maximumFractionDigits: 2 })
 const fmtFecha = (f) => `${f.slice(8, 10)}/${f.slice(5, 7)}/${f.slice(0, 4)}`
@@ -24,7 +24,11 @@ export default function Ventas({ grupo, campania, socios, precios, onCambio }) {
   const [fecha, setFecha] = useState(hoy())
   const [grano, setGrano] = useState(granos[0])
   const [diasCobro, setDiasCobro] = useState('') // días desde la venta hasta el cobro
+  const [notaOp, setNotaOp] = useState('')       // para qué fue la venta entera
   const [lineas, setLineas] = useState([lineaVacia()])
+  // Qué líneas tienen la nota abierta (se despliega con "+ nota" para no
+  // agrandar el formulario cuando no se usa).
+  const [notaAbierta, setNotaAbierta] = useState({})
   const [guardando, setGuardando] = useState(false)
   const [msg, setMsg] = useState(null)
 
@@ -106,12 +110,13 @@ export default function Ventas({ grupo, campania, socios, precios, onCambio }) {
     try {
       await registrarOperacion({
         grupoId: grupo.id, campaniaId: campania.id,
-        fecha, precioSoja: precioHoy, grano, diasCobro,
-        lineas: validas.map(l => ({ socioId: l.socioId, toneladas: parseNum(l.tn) })),
+        fecha, precioSoja: precioHoy, grano, diasCobro, notaOperacion: notaOp,
+        lineas: validas.map(l => ({ socioId: l.socioId, toneladas: parseNum(l.tn), nota: l.nota })),
       })
       const n = validas.length
       setMsg({ ok: true, txt: n > 1 ? `Venta conjunta registrada (${n} socios).` : 'Venta registrada.' })
       setLineas(modo === 'conjunta' ? [lineaVacia(), lineaVacia()] : [lineaVacia()])
+      setNotaOp(''); setNotaAbierta({})
       await onCambio()
     } catch (e) {
       setMsg({ ok: false, txt: e.message || 'No se pudo registrar.' })
@@ -172,6 +177,14 @@ export default function Ventas({ grupo, campania, socios, precios, onCambio }) {
           Desde que vendés hasta que entra la plata. Dibuja una barra de progreso en Historia.
         </div>
 
+        {/* Para qué es la venta entera (opcional) */}
+        <div className="field-nota">
+          <label htmlFor="venta-nota">Para qué es esta venta <span className="opt">(opcional)</span></label>
+          <input id="venta-nota" type="text" maxLength={140}
+            placeholder="Ej: pagar el arrendamiento"
+            value={notaOp} onChange={e => setNotaOp(e.target.value)} />
+        </div>
+
         {/* Líneas: 1 en individual, N en conjunta */}
         <div className="lineas">
           {lineas.map((l, i) => {
@@ -190,6 +203,18 @@ export default function Ventas({ grupo, campania, socios, precios, onCambio }) {
                     value={l.tn} onChange={e => onTn(i, e.target.value)} />
                   <input type="number" min="0" step="1000" placeholder="Pesos" inputMode="numeric"
                     value={l.pesos} onChange={e => onPesos(i, e.target.value)} />
+                  {/* Nota del socio: se despliega a pedido para no agrandar el
+                      formulario cuando no se usa. Si ya tiene texto, queda fija. */}
+                  {(notaAbierta[i] || l.nota) ? (
+                    <input className="linea-nota" type="text" maxLength={140}
+                      placeholder={`Para qué es lo de ${socios.find(s => s.id === l.socioId)?.nombre || 'este socio'}`}
+                      value={l.nota} onChange={e => setLinea(i, { nota: e.target.value })} />
+                  ) : (
+                    <button type="button" className="linea-nota-add"
+                      onClick={() => setNotaAbierta(a => ({ ...a, [i]: true }))}>
+                      + nota
+                    </button>
+                  )}
                 </div>
                 {modo === 'conjunta' && (
                   <button type="button" className="linea-x" aria-label="quitar socio"

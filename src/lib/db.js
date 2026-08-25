@@ -245,9 +245,16 @@ export async function unirseConCodigo({ codigo, nombreUsuario }) {
 // venta CONJUNTA. Todas comparten fecha, grano, precio y un mismo operacion_id,
 // que es lo que después permite mostrarlas juntas y saber que fueron una única
 // venta (y no dos ventas sueltas que cayeron el mismo día).
-export async function registrarOperacion({ grupoId, campaniaId, fecha, precioSoja, grano, diasCobro, lineas }) {
+// Texto de nota listo para guardar: vacío o solo espacios → null (no "").
+const limpiarNota = (t) => {
+  const s = (t ?? '').trim()
+  return s ? s : null
+}
+
+export async function registrarOperacion({ grupoId, campaniaId, fecha, precioSoja, grano, diasCobro, notaOperacion, lineas }) {
   const operacionId = (crypto.randomUUID && crypto.randomUUID()) || undefined
   const dias = (diasCobro === '' || diasCobro == null || isNaN(Number(diasCobro))) ? null : Math.round(Number(diasCobro))
+  const notaOp = limpiarNota(notaOperacion)
   const filas = lineas
     .filter(l => l.socioId && Number(l.toneladas) > 0)
     .map(l => ({
@@ -259,6 +266,8 @@ export async function registrarOperacion({ grupoId, campaniaId, fecha, precioSoj
       precio_soja: Number(precioSoja), // precio del grano de esta venta
       grano: grano || 'soja',
       dias_cobro: dias, // plazo venta → cobro (null = sin declarar)
+      nota: limpiarNota(l.nota),        // propósito de la parte de este socio
+      nota_operacion: notaOp,           // propósito de la venta entera (repetido)
       ...(operacionId ? { operacion_id: operacionId } : {}),
     }))
   if (!filas.length) throw new Error('No hay líneas válidas para registrar.')

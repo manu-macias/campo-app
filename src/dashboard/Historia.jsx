@@ -101,13 +101,13 @@ export default function Historia({ campania, socios, ventas, soyAdmin = false, o
       const grano = v.grano || 'soja'
       const key = v.operacion_id || `legacy|${v.fecha}|${grano}`
       const imp = Number(v.importe) || Number(v.toneladas) * Number(v.precio_soja)
-      if (!map[key]) map[key] = { key, fecha: v.fecha, grano, tn: 0, importe: 0, diasCobro: v.dias_cobro ?? null, socios: {}, ids: [] }
+      if (!map[key]) map[key] = { key, fecha: v.fecha, grano, tn: 0, importe: 0, diasCobro: v.dias_cobro ?? null, notaOp: v.nota_operacion || null, socios: {}, ids: [] }
       map[key].tn += Number(v.toneladas)
       map[key].importe += imp
       map[key].ids.push(v.id) // filas a borrar si se elimina la operación
       const nombre = v.socios?.nombre || '—'
       const sk = v.socio_id || nombre
-      if (!map[key].socios[sk]) map[key].socios[sk] = { nombre, tn: 0, importe: 0 }
+      if (!map[key].socios[sk]) map[key].socios[sk] = { nombre, tn: 0, importe: 0, nota: v.nota || null }
       map[key].socios[sk].tn += Number(v.toneladas)
       map[key].socios[sk].importe += imp
     }
@@ -231,6 +231,7 @@ export default function Historia({ campania, socios, ventas, soyAdmin = false, o
                       <TipoBadge tipo={o.tipo} n={o.socios.length} />
                     </span>
                     <span className="op-row2">{FTN(o.tn)} {unidadGrano(o.grano)} · <b className="soja">${FMT(o.importe)}</b></span>
+                    {o.notaOp && <span className="op-nota">“{o.notaOp}”</span>}
                   </span>
                 </button>
                 {o.diasCobro != null && <ProgresoCobro fecha={o.fecha} dias={o.diasCobro} now={now} />}
@@ -240,7 +241,10 @@ export default function Historia({ campania, socios, ventas, soyAdmin = false, o
                       <tbody>
                         {o.socios.map((s, i) => (
                           <tr key={i}>
-                            <td style={{ textAlign: 'left' }}>{s.nombre}</td>
+                            <td style={{ textAlign: 'left' }}>
+                              {s.nombre}
+                              {s.nota && <div className="nota-socio">{s.nota}</div>}
+                            </td>
                             <td>{FTN(s.tn)} {unidadGrano(o.grano)}</td>
                             <td className="soja">${FMT(s.importe)}</td>
                           </tr>
