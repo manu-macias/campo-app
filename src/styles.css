@@ -258,6 +258,44 @@ input:focus { border-color: var(--soja); }
 .venta-rate b { color: var(--text2); font-weight: 600; }
 .venta-rate b.soja { color: var(--soja); font-weight: 700; }
 
+/* ── Precio de la venta: del día (default) o escrito a mano ──────────
+   El estado "a mano" se pinta en naranja para que se note de una que el
+   precio NO es el oficial de pizarra. */
+.precio-box {
+  margin: 2px 0 12px; padding: 10px 12px; border-radius: var(--radius-sm);
+  background: var(--bg); border: 1px solid var(--border);
+}
+.precio-box.manual { border-color: rgba(245,166,35,0.55); background: rgba(245,166,35,0.06); }
+/* Si no entran los dos en una línea (pantallas angostas), el link baja solo;
+   la etiqueta nunca se parte en varias líneas. */
+.precio-box-top {
+  display: flex; align-items: center; justify-content: space-between;
+  flex-wrap: wrap; gap: 2px 10px;
+}
+.precio-tag { font-size: 12px; font-weight: 700; color: var(--dolar); white-space: nowrap; }
+.precio-tag.dia { color: var(--muted); font-weight: 600; }
+.precio-link {
+  flex-shrink: 0; background: none; border: none; padding: 2px 0;
+  color: var(--soja); font-size: 12px; font-weight: 700;
+  cursor: pointer; font-family: inherit; text-decoration: underline;
+}
+.precio-valor { margin-top: 2px; font-size: 21px; font-weight: 800; color: var(--text); }
+.precio-valor small { font-size: 12.5px; font-weight: 600; color: var(--muted); margin-left: 2px; }
+.precio-label { display: block; margin: 8px 0 5px; font-size: 12px; font-weight: 600; color: var(--muted); }
+.precio-input-row { display: flex; align-items: center; gap: 8px; }
+.precio-signo { font-size: 19px; font-weight: 700; color: var(--muted); }
+.precio-input-row input {
+  flex: 1; min-width: 0; height: 46px; box-sizing: border-box; padding: 0 12px;
+  border-radius: var(--radius-sm); border: 1px solid rgba(245,166,35,0.55);
+  background: var(--surface); color: var(--text);
+  font-size: 19px; font-weight: 700; font-family: inherit;
+  appearance: none; outline: none;
+}
+.precio-input-row input:focus { border-color: var(--dolar); }
+.precio-total { margin-top: 7px; font-size: 12.5px; color: var(--muted); line-height: 1.5; }
+.precio-total b.soja { color: var(--soja); font-weight: 700; }
+.precio-total .alerta, .precio-total.alerta { color: var(--dolar); font-weight: 600; }
+
 /* Historial de ventas agrupado por fecha (colapsable) */
 .venta-dia { border: 1px solid var(--border); border-radius: var(--radius-sm); margin-bottom: 8px; overflow: hidden; }
 .venta-dia-head {

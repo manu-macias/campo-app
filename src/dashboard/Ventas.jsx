@@ -25,6 +25,7 @@ export default function Ventas({ grupo, campania, socios, precios, onCambio }) {
   const [grano, setGrano] = useState(granos[0])
   const [diasCobro, setDiasCobro] = useState('') // días desde la venta hasta el cobro
   const [notaOp, setNotaOp] = useState('')       // para qué fue la venta entera
+  const [precioManual, setPrecioManual] = useState('') // '' = usar el de pizarra
   const [lineas, setLineas] = useState([lineaVacia()])
   // Qué líneas tienen la nota abierta (se despliega con "+ nota" para no
   // agrandar el formulario cuando no se usa).
@@ -45,7 +46,22 @@ export default function Ventas({ grupo, campania, socios, precios, onCambio }) {
   // elegida (esa fecha, o la más reciente anterior si ese día no hubo pizarra);
   // para hoy cae en la última conocida (provisional).
   const cotiz = precioParaFecha(precios, grano, fecha)
-  const precioHoy = cotiz.precio
+  const precioPizarra = cotiz.precio
+  // El precio se puede escribir a mano (ej. se vendió a un valor pactado, o el
+  // dólar se operó por MEP y no al oficial). '' = se usa el de pizarra.
+  const manual = precioManual !== ''
+  const precioHoy = manual ? (parseNum(precioManual) || 0) : precioPizarra
+
+  const ponerAMano = () => {
+    setPrecioManual(precioPizarra ? String(precioPizarra) : '')
+    setMsg(null)
+  }
+  const usarPizarra = () => { setPrecioManual(''); recalcPesos(precioPizarra) }
+  const onPrecioManual = (raw) => {
+    const p = soloDecimal(raw)
+    setPrecioManual(p)
+    recalcPesos(parseNum(p) || 0)
+  }
 
   // Calculadora bidireccional tn ↔ pesos, por línea, al precio de la cotización.
   // Las toneladas aceptan coma decimal (es-AR): se guarda lo tipeado y se parsea
@@ -69,8 +85,18 @@ export default function Ventas({ grupo, campania, socios, precios, onCambio }) {
     return { ...l, pesos }
   }))
   // Al cambiar grano o fecha, el precio aplicable cambia → recalcula los pesos.
-  const onGrano = (g) => { setGrano(g); recalcPesos(precioParaFecha(precios, g, fecha).precio) }
-  const onFecha = (f) => { setFecha(f); recalcPesos(precioParaFecha(precios, grano, f).precio) }
+  // Cambiar de producto vuelve al precio del día: un precio a mano de soja no
+  // tiene sentido para otro grano ni para dólares.
+  const onGrano = (g) => {
+    setGrano(g); setPrecioManual('')
+    recalcPesos(precioParaFecha(precios, g, fecha).precio)
+  }
+  // Cambiar la fecha NO borra un precio escrito a mano (se puso a propósito para
+  // esta venta); solo se actualiza si se está usando el de pizarra.
+  const onFecha = (f) => {
+    setFecha(f)
+    if (!manual) recalcPesos(precioParaFecha(precios, grano, f).precio)
+  }
 
   // Cambio de modo: individual = 1 línea; conjunta = arranca en 2.
   const cambiarModo = (m) => {
@@ -104,7 +130,9 @@ export default function Ventas({ grupo, campania, socios, precios, onCambio }) {
       setMsg({ ok: false, txt: 'Hay un socio repetido en la venta conjunta.' }); return
     }
     if (!(Number(precioHoy) > 0)) {
-      setMsg({ ok: false, txt: `No hay precio de ${labelGrano(grano)} cargado; no se puede facturar.` }); return
+      setMsg({ ok: false, txt: manual
+        ? 'Escribí un precio mayor a cero.'
+        : `No hay precio de ${labelGrano(grano)} para esa fecha. Tocá “Cambiar” y escribilo a mano.` }); return
     }
     setGuardando(true); setMsg(null)
     try {
@@ -116,7 +144,7 @@ export default function Ventas({ grupo, campania, socios, precios, onCambio }) {
       const n = validas.length
       setMsg({ ok: true, txt: n > 1 ? `Venta conjunta registrada (${n} socios).` : 'Venta registrada.' })
       setLineas(modo === 'conjunta' ? [lineaVacia(), lineaVacia()] : [lineaVacia()])
-      setNotaOp(''); setNotaAbierta({})
+      setNotaOp(''); setNotaAbierta({}); setPrecioManual('')
       await onCambio()
     } catch (e) {
       setMsg({ ok: false, txt: e.message || 'No se pudo registrar.' })
@@ -229,16 +257,64 @@ export default function Ventas({ grupo, campania, socios, precios, onCambio }) {
           <button type="button" className="linea-add" onClick={agregarLinea}>+ Agregar socio</button>
         )}
 
-        <div className="venta-rate">
-          {precioHoy ? (
-            <>Cotización {multi ? labelGrano(grano) + ' ' : ''}
-              {cotiz.provisional ? 'de hoy' : `del ${fmtFecha(cotiz.fecha)}`} <b>${FMT(precioHoy)}/{esDolar ? 'USD' : 'tn'}</b>
-              {totTn > 0
-                ? <> · {modo === 'conjunta' ? 'total ' : ''}{FTN(totTn)} {unidad} = <b className="soja">${FMT(totPesos)}</b></>
-                : ` · tipeá ${esDolar ? 'US$' : 'toneladas'} o pesos y se calcula solo`}</>
-          ) : `Sin precio de ${labelGrano(grano)} — no se puede registrar la venta`}
-        </div>
-        {esDolar && (
+        {/* Precio de la venta. Por defecto el del día (pizarra); se puede
+            escribir a mano, y en ese caso queda bien marcado para que nadie
+            registre sin darse cuenta con un precio que no es el oficial. */}
+        {manual ? (
+          <div className="precio-box manual">
+            <div className="precio-box-top">
+              <span className="precio-tag">✎ Precio puesto a mano</span>
+              {precioPizarra > 0 && (
+                <button type="button" className="precio-link" onClick={usarPizarra}>
+                  Usar el del día (${FMT(precioPizarra)})
+                </button>
+              )}
+            </div>
+            <label className="precio-label" htmlFor="precio-manual">
+              Precio por {esDolar ? 'dólar' : 'tonelada'}
+            </label>
+            <div className="precio-input-row">
+              <span className="precio-signo">$</span>
+              <input id="precio-manual" type="text" inputMode="decimal"
+                value={precioManual} onChange={e => onPrecioManual(e.target.value)}
+                placeholder="0" />
+            </div>
+            <div className="precio-total">
+              {precioHoy > 0
+                ? (totTn > 0
+                    ? <>{modo === 'conjunta' ? 'Total: ' : ''}{FTN(totTn)} {unidad} = <b className="soja">${FMT(totPesos)}</b></>
+                    : `Cargá ${esDolar ? 'los US$' : 'las toneladas'} de cada socio`)
+                : <span className="alerta">Escribí un precio mayor a cero</span>}
+            </div>
+          </div>
+        ) : (
+          <div className="precio-box">
+            <div className="precio-box-top">
+              <span className="precio-tag dia">
+                Precio {multi ? labelGrano(grano) + ' ' : ''}
+                {cotiz.provisional ? 'de hoy' : `del ${fmtFecha(cotiz.fecha)}`}
+              </span>
+              <button type="button" className="precio-link" onClick={ponerAMano}>Cambiar</button>
+            </div>
+            {precioHoy ? (
+              <>
+                <div className="precio-valor">
+                  ${FMT(precioHoy)}<small>/{esDolar ? 'dólar' : 'tn'}</small>
+                </div>
+                <div className="precio-total">
+                  {totTn > 0
+                    ? <>{modo === 'conjunta' ? 'Total: ' : ''}{FTN(totTn)} {unidad} = <b className="soja">${FMT(totPesos)}</b></>
+                    : `Escribí ${esDolar ? 'los US$' : 'las toneladas'} o los pesos y se calcula solo`}
+                </div>
+              </>
+            ) : (
+              <div className="precio-total alerta">
+                No hay precio de {labelGrano(grano)} para esa fecha. Tocá “Cambiar” y escribilo a mano.
+              </div>
+            )}
+          </div>
+        )}
+        {esDolar && !manual && (
           <div className="muted" style={{ fontSize: 11.5, marginTop: 4 }}>
             Dólar oficial: promedio entre compra y venta.
           </div>
