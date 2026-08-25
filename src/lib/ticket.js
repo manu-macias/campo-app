@@ -9,10 +9,23 @@ const FTN = (n) => Number(n).toLocaleString('es-AR', { maximumFractionDigits: 2 
 const FDATE = (f) => `${f.slice(8, 10)}/${f.slice(5, 7)}/${f.slice(0, 4)}`
 const FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif'
 
+// Recorta un texto para que entre en `max` px, agregando … si hace falta.
+// Las notas son libres y pueden ser largas: mejor cortarlas que desbordar.
+function recortar(x, t, max) {
+  if (x.measureText(t).width <= max) return t
+  let s = t
+  while (s.length > 1 && x.measureText(s + '…').width > max) s = s.slice(0, -1)
+  return s + '…'
+}
+
 // Dibuja el ticket y devuelve una Promise<Blob> (PNG en alta resolución @2x).
-function generarTicketBlob({ fecha, grano, filas, totalTn, totalImporte, precio, unidad = 'tn' }) {
+function generarTicketBlob({ fecha, grano, filas, totalTn, totalImporte, precio, unidad = 'tn', notaOperacion }) {
   const esDolar = unidad === 'US$'
-  const W = 900, rowH = 76, headH = 68, top = 150, totH = 82
+  // La altura se adapta: filas más altas si algún socio dejó nota, y una línea
+  // extra arriba si la venta entera tiene una.
+  const hayNotas = filas.some(f => f.nota)
+  const W = 900, rowH = hayNotas ? 96 : 76, headH = 68, totH = 82
+  const top = 150 + (notaOperacion ? 32 : 0)
   const H = top + headH + filas.length * rowH + 14 + totH + 36
 
   const cv = document.createElement('canvas')
@@ -31,6 +44,12 @@ function generarTicketBlob({ fecha, grano, filas, totalTn, totalImporte, precio,
   x.font = `400 17px ${FONT}`
   x.fillText((grano ? grano + ' · ' : '') + 'Venta del ' + FDATE(fecha), W / 2, 136)
 
+  // Para qué fue la venta entera.
+  if (notaOperacion) {
+    x.font = `italic 400 20px ${FONT}`
+    x.fillText(recortar(x, '“' + notaOperacion + '”', W - 100), W / 2, 168)
+  }
+
   const L = 32, TW = W - 64
   const cx = [L + TW * 0.20, L + TW * 0.53, L + TW * 0.82]
   const rr = (x0, y0, w0, h0, r) => {
@@ -48,11 +67,17 @@ function generarTicketBlob({ fecha, grano, filas, totalTn, totalImporte, precio,
   filas.forEach((f, i) => {
     const y = top + headH + i * rowH
     if (i % 2 === 0) { x.fillStyle = verdeClaro; x.fillRect(L, y, TW, rowH) }
+    // Si el socio dejó nota, los datos suben un poco y la nota va debajo.
+    const yb = f.nota ? y + rowH / 2 - 4 : y + rowH / 2 + 9
     x.fillStyle = '#222222'; x.font = `400 25px ${FONT}`
-    x.fillText(f.nombre, cx[0], y + rowH / 2 + 9)
-    x.fillText(FTN(f.tn) + ' ' + unidad, cx[1], y + rowH / 2 + 9)
+    x.fillText(f.nombre, cx[0], yb)
+    x.fillText(FTN(f.tn) + ' ' + unidad, cx[1], yb)
     x.fillStyle = verde; x.font = `700 25px ${FONT}`
-    x.fillText('$' + FMT(f.importe), cx[2], y + rowH / 2 + 9)
+    x.fillText('$' + FMT(f.importe), cx[2], yb)
+    if (f.nota) {
+      x.fillStyle = gris; x.font = `italic 400 18px ${FONT}`
+      x.fillText(recortar(x, f.nota, TW * 0.34), cx[0], y + rowH / 2 + 25)
+    }
   })
 
   // Fila TOTAL (recuadrada).

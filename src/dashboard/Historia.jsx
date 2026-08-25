@@ -254,6 +254,7 @@ export default function Historia({ campania, socios, ventas, soyAdmin = false, o
                     <button className="venta-ticket-btn" onClick={() => compartirTicketReparto({
                       fecha: o.fecha, grano: labelGrano(o.grano), filas: o.socios,
                       totalTn: o.tn, totalImporte: o.importe, unidad: unidadGrano(o.grano),
+                      notaOperacion: o.notaOp,
                       precio: o.tn ? Math.round(o.importe / o.tn) : 0,
                     }).catch(() => {})}>
                       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor"
