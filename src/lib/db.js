@@ -119,6 +119,33 @@ export async function borrarOperacion(ventaIds) {
   return data.length
 }
 
+// Edita una operación ya registrada. Solo el admin — lo impone la RLS (policy
+// ventas_update → soy_admin). Cambia la cantidad y la nota de cada socio, y el
+// precio + la nota de la venta, que son compartidos por todas las líneas.
+// Mismo cuidado que en el borrado: si la RLS rechaza, PostgREST no da error,
+// simplemente no actualiza nada; por eso contamos las filas devueltas.
+export async function editarOperacion({ lineas, precio, notaOperacion }) {
+  const p = Number(precio)
+  if (!(p > 0)) throw new Error('El precio tiene que ser mayor a cero.')
+  const notaOp = limpiarNota(notaOperacion)
+  let tocadas = 0
+  for (const l of lineas) {
+    const tn = Number(l.toneladas)
+    if (!l.id || !(tn > 0)) throw new Error('Cada socio tiene que tener una cantidad mayor a cero.')
+    const { data, error } = await supabase
+      .from('ventas')
+      .update({ toneladas: tn, precio_soja: p, nota: limpiarNota(l.nota), nota_operacion: notaOp })
+      .eq('id', l.id)
+      .select('id')
+    if (error) throw error
+    tocadas += data?.length || 0
+  }
+  if (!tocadas) {
+    throw new Error('No se pudo guardar: solo el administrador del grupo puede editar ventas.')
+  }
+  return tocadas
+}
+
 // Serie de precios compartida (la llena un job server-side). Puede venir vacía.
 export async function getPrecios() {
   const { data } = await supabase.from('precios').select('*').order('fecha')

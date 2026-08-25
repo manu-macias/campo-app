@@ -1,11 +1,14 @@
 import { useEffect, useMemo, useState } from 'react'
 import { FMT, labelGrano, unidadGrano } from '../lib/scoring.js'
 import { compartirTicketReparto } from '../lib/ticket.js'
-import { borrarOperacion } from '../lib/db.js'
+import { borrarOperacion, editarOperacion } from '../lib/db.js'
 
 const FTN = (n) => Number(n).toLocaleString('es-AR', { maximumFractionDigits: 2 })
 const fmtFecha = (f) => `${f.slice(8, 10)}/${f.slice(5, 7)}/${f.slice(0, 4)}`
 const DIA = 86400000
+// Igual que en Ventas: se acepta coma decimal (es-AR) al escribir cantidades.
+const parseNum = (s) => parseFloat(String(s).replace(',', '.'))
+const soloDecimal = (s) => String(s).replace(/[^\d.,]/g, '')
 
 // Barra de progreso venta → cobro. Avanza contra `now` (que refresca cada 60s
 // en el componente padre), así que el timing es preciso al minuto sin costo.
@@ -33,6 +36,67 @@ function ProgresoCobro({ fecha, dias, now }) {
         <span className="cobro-estado">{texto}</span>
         <span className="cobro-fecha">{cobrado ? 'el ' : 'cobro '}{fCobro} · {dias} d</span>
       </div>
+    </div>
+  )
+}
+
+// Formulario para corregir una venta ya registrada. Muestra el total recalculado
+// en vivo para que se vea el efecto de cada cambio antes de guardar.
+function EditorOperacion({ op, ed, setEd, setFila, guardando, error, onCancelar, onGuardar }) {
+  const unidad = unidadGrano(op.grano)
+  const esDolar = unidad === 'US$'
+  const precio = parseNum(ed.precio) || 0
+  const totalTn = ed.filas.reduce((a, f) => a + (parseNum(f.tn) || 0), 0)
+  const valido = precio > 0 && ed.filas.every(f => (parseNum(f.tn) || 0) > 0)
+
+  return (
+    <div className="editor-op">
+      <div className="ed-titulo">Editar venta del {fmtFecha(op.fecha)}</div>
+
+      <label className="ed-label" htmlFor="ed-precio">Precio por {esDolar ? 'dólar' : 'tonelada'}</label>
+      <div className="ed-precio-row">
+        <span className="precio-signo">$</span>
+        <input id="ed-precio" type="text" inputMode="decimal" value={ed.precio}
+          onChange={e => setEd(s => ({ ...s, precio: soloDecimal(e.target.value) }))} />
+      </div>
+
+      <label className="ed-label" htmlFor="ed-nota-op">Para qué es esta venta</label>
+      <input id="ed-nota-op" className="ed-input" type="text" maxLength={140}
+        placeholder="(opcional)" value={ed.notaOp}
+        onChange={e => setEd(s => ({ ...s, notaOp: e.target.value }))} />
+
+      <div className="ed-filas">
+        {ed.filas.map((f, i) => {
+          const tn = parseNum(f.tn) || 0
+          return (
+            <div className="ed-fila" key={f.id}>
+              <div className="ed-fila-top">
+                <span className="ed-nombre">{f.nombre}</span>
+                <input className="ed-tn" type="text" inputMode="decimal" value={f.tn}
+                  onChange={e => setFila(i, { tn: soloDecimal(e.target.value) })} />
+                <span className="ed-unidad">{unidad}</span>
+                <span className="ed-importe">${FMT(tn * precio)}</span>
+              </div>
+              <input className="ed-input" type="text" maxLength={140}
+                placeholder={`Nota de ${f.nombre} (opcional)`} value={f.nota}
+                onChange={e => setFila(i, { nota: e.target.value })} />
+            </div>
+          )
+        })}
+      </div>
+
+      <div className="ed-total">
+        Total: {FTN(totalTn)} {unidad} = <b className="soja">${FMT(totalTn * precio)}</b>
+      </div>
+
+      <div className="ed-acciones">
+        <button className="btn-chico" disabled={guardando} onClick={onCancelar}>Cancelar</button>
+        <button className="btn-chico lima" disabled={guardando || !valido} onClick={onGuardar}>
+          {guardando ? 'Guardando…' : 'Guardar cambios'}
+        </button>
+      </div>
+      {!valido && <div className="ed-aviso">El precio y las cantidades tienen que ser mayores a cero.</div>}
+      {error && <div className="error">{error}</div>}
     </div>
   )
 }
@@ -72,6 +136,42 @@ export default function Historia({ campania, socios, ventas, soyAdmin = false, o
   const [borrando, setBorrando] = useState(false)
   const [errorBorrar, setErrorBorrar] = useState(null)
 
+  // Edición de una operación (solo admin): cantidad y nota de cada socio, más
+  // el precio y la nota de la venta (compartidos por todas las líneas).
+  const [editando, setEditando] = useState(null)
+  const [guardandoEd, setGuardandoEd] = useState(false)
+  const [errorEd, setErrorEd] = useState(null)
+
+  const empezarEdicion = (o) => {
+    setConfirmar(null); setErrorEd(null)
+    setEditando({
+      key: o.key,
+      // importe = cantidad × precio, así que el precio sale de la división.
+      precio: String(o.tn ? Math.round((o.importe / o.tn) * 100) / 100 : 0),
+      notaOp: o.notaOp || '',
+      filas: o.socios.map(s => ({ id: s.id, nombre: s.nombre, tn: String(s.tn), nota: s.nota || '' })),
+    })
+  }
+  const setFilaEd = (i, patch) => setEditando(e => ({
+    ...e, filas: e.filas.map((f, j) => (j === i ? { ...f, ...patch } : f)),
+  }))
+  const guardarEdicion = async () => {
+    setGuardandoEd(true); setErrorEd(null)
+    try {
+      await editarOperacion({
+        precio: parseNum(editando.precio),
+        notaOperacion: editando.notaOp,
+        lineas: editando.filas.map(f => ({ id: f.id, toneladas: parseNum(f.tn), nota: f.nota })),
+      })
+      setEditando(null)
+      await onCambio?.()
+    } catch (e) {
+      setErrorEd(e.message || 'No se pudo guardar.')
+    } finally {
+      setGuardandoEd(false)
+    }
+  }
+
   const eliminar = async (op) => {
     setBorrando(true); setErrorBorrar(null)
     try {
@@ -107,9 +207,13 @@ export default function Historia({ campania, socios, ventas, soyAdmin = false, o
       map[key].ids.push(v.id) // filas a borrar si se elimina la operación
       const nombre = v.socios?.nombre || '—'
       const sk = v.socio_id || nombre
-      if (!map[key].socios[sk]) map[key].socios[sk] = { nombre, tn: 0, importe: 0, nota: v.nota || null }
+      // `id` y `nfilas`: para editar hace falta saber qué fila actualizar. Si un
+      // socio tuviera más de una fila en la misma operación (caso viejo raro),
+      // la edición se desactiva para no repartir mal el total.
+      if (!map[key].socios[sk]) map[key].socios[sk] = { nombre, tn: 0, importe: 0, nota: v.nota || null, id: v.id, nfilas: 0 }
       map[key].socios[sk].tn += Number(v.toneladas)
       map[key].socios[sk].importe += imp
+      map[key].socios[sk].nfilas++
     }
     return Object.values(map)
       .map(o => {
@@ -235,7 +339,14 @@ export default function Historia({ campania, socios, ventas, soyAdmin = false, o
                   </span>
                 </button>
                 {o.diasCobro != null && <ProgresoCobro fecha={o.fecha} dias={o.diasCobro} now={now} />}
-                {abierto[o.key] && (
+                {abierto[o.key] && editando?.key === o.key ? (
+                  <div className="venta-dia-body">
+                    <EditorOperacion
+                      op={o} ed={editando} setEd={setEditando} setFila={setFilaEd}
+                      guardando={guardandoEd} error={errorEd}
+                      onCancelar={() => setEditando(null)} onGuardar={guardarEdicion} />
+                  </div>
+                ) : abierto[o.key] && (
                   <div className="venta-dia-body">
                     <table className="tabla">
                       <tbody>
@@ -264,6 +375,14 @@ export default function Historia({ campania, socios, ventas, soyAdmin = false, o
                       </svg>
                       Compartir ticket de reparto
                     </button>
+
+                    {/* Editar: solo admin. Se desactiva si algún socio tiene más
+                        de una fila en la operación (no sabríamos cómo repartir). */}
+                    {soyAdmin && confirmar?.key !== o.key && o.socios.every(s => s.nfilas === 1) && (
+                      <button className="venta-ticket-btn editar" onClick={() => empezarEdicion(o)}>
+                        Editar venta
+                      </button>
+                    )}
 
                     {/* Borrar la operación: solo admin, con doble confirmación. */}
                     {soyAdmin && (confirmar?.key !== o.key ? (

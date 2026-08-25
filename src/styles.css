@@ -332,6 +332,48 @@ input:focus { border-color: var(--soja); }
 /* Variante destructiva (borrar venta): misma forma, color de peligro. */
 .venta-ticket-btn.borrar { color: var(--danger); }
 .venta-ticket-btn.borrar:hover { border-color: var(--danger); background: rgba(248,113,113,0.08); }
+/* Variante de edición: neutra, para no competir con las otras dos. */
+.venta-ticket-btn.editar { color: var(--text2); }
+.venta-ticket-btn.editar:hover { border-color: var(--text2); background: rgba(255,255,255,0.04); }
+
+/* ── Editor de una venta ya registrada (solo admin) ────────────── */
+.editor-op { padding: 2px 0 4px; }
+.ed-titulo { font-size: 13.5px; font-weight: 700; color: var(--text); margin-bottom: 12px; }
+.ed-label { display: block; font-size: 11.5px; font-weight: 600; color: var(--muted); margin: 10px 0 5px; }
+.ed-precio-row { display: flex; align-items: center; gap: 8px; }
+.ed-precio-row input {
+  flex: 1; min-width: 0; height: 44px; box-sizing: border-box; padding: 0 12px;
+  border-radius: var(--radius-sm); border: 1px solid var(--border);
+  background: var(--bg); color: var(--text);
+  font-size: 18px; font-weight: 700; font-family: inherit; appearance: none; outline: none;
+}
+.ed-precio-row input:focus { border-color: var(--soja); }
+.ed-input {
+  width: 100%; height: 40px; box-sizing: border-box; padding: 0 11px; margin-top: 6px;
+  border-radius: var(--radius-sm); border: 1px solid var(--border);
+  background: var(--bg); color: var(--text);
+  font-size: 14px; font-family: inherit; appearance: none; outline: none;
+}
+.ed-input:focus { border-color: var(--soja); }
+.ed-filas { margin-top: 14px; display: flex; flex-direction: column; gap: 12px; }
+.ed-fila { padding: 10px; border-radius: var(--radius-sm); background: var(--bg); border: 1px solid var(--border); }
+.ed-fila-top { display: flex; align-items: center; gap: 8px; }
+.ed-nombre { flex: 1; min-width: 0; font-size: 14px; font-weight: 700; color: var(--text); }
+/* input.ed-tn (no solo .ed-tn): hace falta ganarle en especificidad a la regla
+   global `input[type="text"] { width: 100% }` de más arriba. */
+input.ed-tn {
+  width: 82px; flex-shrink: 0; height: 38px; box-sizing: border-box; padding: 0 9px; text-align: right;
+  border-radius: var(--radius-sm); border: 1px solid var(--border);
+  background: var(--surface); color: var(--text);
+  font-size: 15px; font-weight: 700; font-family: inherit; appearance: none; outline: none;
+}
+.ed-tn:focus { border-color: var(--soja); }
+.ed-unidad { font-size: 12px; color: var(--muted); flex-shrink: 0; }
+.ed-importe { font-size: 13px; font-weight: 700; color: var(--soja); flex-shrink: 0; min-width: 84px; text-align: right; }
+.ed-total { margin-top: 14px; font-size: 13.5px; color: var(--text2); }
+.ed-total b.soja { color: var(--soja); font-weight: 800; }
+.ed-acciones { display: flex; gap: 8px; justify-content: flex-end; margin-top: 14px; }
+.ed-aviso { margin-top: 8px; font-size: 12px; color: var(--dolar); }
 
 /* ── Historia (Fase 8) ──────────────────────────────────────── */
 .hist-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
