@@ -186,13 +186,18 @@ def main():
     except Exception as e:
         print(f"✗ backfill dólar: {e}")
 
-    # Serie diaria de cada grano (BCR). Por grano: si hay pocos puntos, backfill
-    # completo; si ya está denso, solo las últimas 2 semanas.
+    # Serie diaria de cada grano (BCR). Lo normal es pedir las últimas 2 semanas.
+    # Se pide TODO cuando la serie está casi vacía o cuando quedó cortada: si el
+    # job estuvo caído (ej. GitHub deshabilita el cron por inactividad del repo),
+    # el hueco se tapa solo en la primera corrida en vez de quedar para siempre.
     try:
         token = bcr_login()
+        hoy_d = datetime.date.today()
         for grano, id_grano in GRANOS_BCR.items():
             pts = sum(1 for p in existing.values() if p.get(grano) is not None)
-            dias = DAYS if pts < 60 else 14
+            fechas_g = [f for f, p in existing.items() if p.get(grano) is not None]
+            atraso = (hoy_d - datetime.date.fromisoformat(max(fechas_g))).days if fechas_g else DAYS
+            dias = DAYS if (pts < 60 or atraso > 10) else 14
             serie = grano_backfill_bcr(token, id_grano, dias)
             for fecha, val in serie.items():
                 put(fecha, **{grano: val})
